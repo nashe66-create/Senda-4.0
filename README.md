@@ -1,205 +1,137 @@
 # Senda 4.0
 
-**Senda is a proposed B2B cross-border payment infrastructure platform that helps payment providers facilitate payments to institutions and verify how those payments are identified, received and reconciled.**
+**Institutional payment coordination for cross-border payments.**
 
-The first product use case is **UK-to-Zimbabwe private-school fees**. The broader ambition is to support other institutional payment categories and African markets once the initial use case has been validated.
+Senda is a proposed B2B software layer that helps payment providers coordinate payments to institutions — starting with **UK-to-Zimbabwe private-school fees**.
 
-> **Project status:** Prototype / proof of concept. The repository contains a working local demonstration of the core workflow. It is not a production payment service: there are no live remittance-provider, bank or school integrations, and the security and operational work required for a real-money pilot remains outstanding.
+> **Status: Prototype / proof of concept.** This repository contains a local demonstration. There are no live remittance-provider, bank or school integrations, and Senda is not ready to process real payments.
 
 ---
 
-## 1. The problem Senda is exploring
+## The idea in one picture
 
-Sending money internationally does not always mean that the intended organisation can identify and allocate the payment correctly.
+A payment provider already has the payer, handles onboarding and moves the money. Senda is designed to connect that provider to the receiving institution's records, so payments can be identified, matched and followed through.
 
-For example, a parent in the UK may send school fees to Zimbabwe. The money may reach the school's bank account, but the school still needs to establish:
+```mermaid
+flowchart LR
+    A["Payer<br/>Parent in UK"] -->|"Starts payment"| B["Payment provider<br/>MTO / bank / fintech"]
+    B -->|"Requests validation"| C["Senda"]
+    C <-->|"School · student<br/>amount due · pay code"| D["Receiving institution<br/>School in Zimbabwe"]
+    C -->|"Instructions +<br/>unique reference"| B
+    B -->|"Executes transfer<br/>on its own rails"| D
+    B -->|"Partner confirmation"| C
+    D -.->|"Receipt / allocation<br/>confirmation (intended)"| C
+```
+
+**The boundary matters:** the provider executes the payment and handles its payment activity. Senda coordinates the information, references, status and reconciliation around it. Senda is not designed to hold customer funds or replace payment rails.
+
+## The problem
+
+Sending money to an organisation does not automatically mean it can identify and allocate the payment.
+
+For a school-fee payment, the process needs to establish:
 
 - Which school and student the payment is for.
 - Which fee or amount due is being settled.
-- Whether the amount and currency match the expected obligation.
-- Whether the funds reached the school's account.
-- Whether the payment was allocated to the correct student account.
+- Which payout destination and reference should be used.
+- Whether the provider sent the payment.
+- Whether the institution received and allocated it correctly.
 
-These steps can involve payment references, spreadsheets, manual checks and follow-up between the payer, payment provider and receiving institution.
+Today, parts of this process may rely on references, spreadsheets, manual checks and follow-up. Senda is exploring whether a shared software workflow can make it more structured and traceable.
 
-Senda is exploring whether a shared software layer can make this process more structured and traceable.
+## How the proposed workflow works
 
-## 2. What Senda does
+```mermaid
+flowchart TD
+    A["1 · School is onboarded"] --> B["2 · Student and fee records added"]
+    B --> C["3 · Parent starts payment with provider"]
+    C --> D["4 · Provider asks Senda to validate"]
+    D --> E{"School, student and<br/>amount valid?"}
+    E -- No --> F["Return issue for review"]
+    E -- Yes --> G["5 · Senda returns payout details<br/>and unique reference"]
+    G --> H["6 · Provider collects and sends funds"]
+    H --> I["7 · Provider reports transaction"]
+    I --> J["8 · Senda matches payment<br/>to the obligation"]
+    J --> K["9 · School reviews receipt<br/>and allocation"]
+```
 
-Senda is designed to sit between **payment providers** (such as remittance companies, banks or fintechs) and **receiving institutions** (initially schools).
+A provider's confirmation that it sent a payment is **not independent proof** that the institution's bank account was credited or that the school allocated funds to the correct student. The prototype does not yet establish those independent confirmations.
 
-The proposed division of responsibility is:
+## Who does what?
 
 | Payment provider | Senda | Receiving institution |
 | --- | --- | --- |
-| Owns the payer relationship | Maintains institution and payment-reference data | Maintains its beneficiaries and amounts due |
-| Performs customer onboarding and KYC | Validates the organisation, beneficiary and obligation | Confirms institution and payout-account details |
-| Collects funds and handles FX | Issues payment instructions and a unique reference | Reviews incoming payments |
-| Executes settlement using its existing payment rails | Tracks partner confirmations and reconciliation exceptions | Confirms receipt and allocation |
+| Payer relationship and KYC | Institution and payment-reference data | Beneficiary and fee records |
+| Collection and FX | Validation and payment instructions | Verified payout details |
+| Executes settlement | Tracking and exception visibility | Receipt and allocation review |
 
-**Senda is not designed to hold customer funds, perform FX or replace the payment provider's settlement rails.** The payment provider executes the payment to the institution's verified payout destination. Senda coordinates the information and workflow around that payment.
+The final regulatory position depends on actual activities, contracts and jurisdictions. This proposed division of responsibilities is not a regulatory determination.
 
-The actual regulatory position will depend on the final product, contracts, activities and jurisdictions; this design intention is not a regulatory determination.
+## Product surfaces
 
-## 3. Example: paying school fees from the UK to Zimbabwe
-
-1. A school is onboarded and its payout destination is recorded and checked.
-2. The school provides its student roster and fee information, creating student pay codes and amounts due.
-3. A parent starts a school-fee payment in a participating payment provider's app.
-4. The provider asks Senda to validate the school, student, amount due and payment details.
-5. Senda returns payment instructions, including a unique payment reference and the relevant payout-destination details.
-6. The provider collects the funds and executes the transfer using its own payment rails.
-7. The provider sends Senda a transaction confirmation.
-8. The payment is matched against the obligation. Any mismatch is flagged for review.
-9. The school reviews the payment and confirms receipt and allocation. The system is intended to retain the relevant status and evidence.
-
-An important distinction in the design is that **a provider's confirmation that it has sent a payment is not, by itself, independent proof that the bank has credited the institution or that the institution has allocated the funds to the correct beneficiary**. The prototype does not yet establish those independent confirmations.
-
-## 4. Product surfaces
+```mermaid
+flowchart TB
+    S["Senda 4.0"]
+    S --> C["Connect"]
+    S --> B["Biller"]
+    S --> P["Pilot"]
+    S --> T["Test loop"]
+    C --- C1["Partner API<br/>Validation · instructions · references"]
+    B --- B1["Institution workspace<br/>Details · beneficiaries · amounts due"]
+    P --- P1["Guided demonstration<br/>End-to-end journey"]
+    T --- T1["Simulated testing<br/>Happy path · mismatches"]
+```
 
 | Surface | Intended user | Purpose |
 | --- | --- | --- |
-| **Connect** | Remittance companies, banks and fintech partners | API for validation, payment instructions, references and partner confirmations |
-| **Biller** | Schools and other receiving institutions | Manage institution details, payout destinations, beneficiaries, amounts due and payment visibility |
-| **Pilot** | Product reviewers and pilot participants | Guided demonstration of the proposed end-to-end workflow |
-| **Test loop** | Product and engineering team | Run a simulated payment journey, including mismatch scenarios, without a live payment partner |
+| **Connect** | MTOs, banks and fintechs | API for validation, instructions, references and partner confirmations |
+| **Biller** | Schools and other institutions | Manage details, payout destinations, beneficiaries and amounts due |
+| **Pilot** | Reviewers and pilot participants | Walk through the proposed payment journey |
+| **Test loop** | Product and engineering | Simulate payment journeys and exception scenarios |
 
-The current code includes these demonstration surfaces. They should not be interpreted as evidence of live integrations or production readiness.
+These are prototype surfaces, not live partner integrations.
 
-## 5. Current scope and design decisions
+## Initial scope
 
-The initial prototype is deliberately narrow:
-
-- **Initial corridor:** UK to Zimbabwe.
-- **Initial institution type:** Private schools.
-- **Initial payment purpose:** USD-denominated school fees.
-- **Settlement destinations modelled:** School-owned USD bank accounts and school-owned EcoCash destinations.
-- **Payment execution:** The participating payment provider settles directly to the institution; Senda does not act as the payer.
-- **Institution data:** Senda models beneficiaries, pay codes and amounts due. It is not intended to replace a school's full accounting or ERP system.
-- **Other markets and biller categories:** Potential future extensions, not part of the initial live scope.
-
-The product and research documents explain the reasoning behind these decisions and the areas that remain open.
-
-## 6. What is implemented today
-
-The repository contains a local prototype of the core payment workflow:
-
-- Institution and payout-destination records.
-- Beneficiary records and pay codes.
-- Amount-due / obligation records.
-- Connect API routes for validation, payment instruction and partner confirmation.
-- Unique payment references and retry-key handling.
-- Biller-facing screens for payment visibility and proof handoff.
-- A guided pilot walkthrough and simulated test loop.
-- A PostgreSQL data model managed with Prisma.
-- A set of product, research, testing and audit documents.
-
-### What is not implemented
-
-The current prototype does **not** include:
-
-- A live integration with a remittance provider, bank or payment aggregator.
-- Live collection, FX conversion, settlement or payout.
-- Independent bank-credit verification.
-- A live school's confirmation that funds have been allocated to a student's account.
-- Production-grade authentication, authorisation and operational controls.
-- Production-grade evidence storage and a complete exception-management operation.
-- A completed regulatory, legal or compliance assessment for operating the proposed service.
-
-A repository audit dated **23 November 2026** documented security, data-integrity and evidence-lifecycle issues that must be addressed before any real-money or real-customer pilot. See [the audit documentation](docs/senda-4.0/audits/). The prototype should be used only with synthetic demonstration data.
-
-## 7. Repository structure
-
-The repository is organised into the runnable web application and the supporting product documentation.
-
-```text
-Senda-4.0/
-├── README.md
-├── docker-compose.yml
-│
-├── apps/
-│   └── web/                         # Next.js web application
-│       ├── src/
-│       │   ├── app/                 # Pages, user interfaces and API routes
-│       │   │   ├── api/             # Connect and other API endpoints
-│       │   │   ├── biller/          # Institution-facing experience
-│       │   │   ├── dogfood/         # Simulated test workflow
-│       │   │   ├── login/           # Biller login screen
-│       │   │   └── pilot/           # Guided product walkthrough
-│       │   └── lib/                 # Application logic and shared services
-│       ├── prisma/
-│       │   ├── migrations/          # Database migrations
-│       │   ├── schema.prisma        # Database schema
-│       │   └── seed.ts              # Synthetic demo data
-│       ├── proofs/                  # Local proof-storage prototype
-│       ├── public/                  # Static assets
-│       ├── .env.example             # Local environment-variable template
-│       ├── package.json
-│       └── README.md                # Web-app setup and API examples
-│
-├── docs/
-│   ├── project-context.md
-│   ├── senda-4-work-plan.md
-│   └── senda-4.0/
-│       ├── README.md                # Documentation index
-│       ├── pivot.md                 # Explanation of the Senda 4.0 pivot
-│       ├── work-plan.md             # Product and delivery plan
-│       ├── context/                 # Project context and decisions
-│       ├── product/                 # Product specification and workflows
-│       ├── research/                # Market, corridor and infrastructure research
-│       ├── testing/                 # Test scenarios, fixtures and validation tools
-│       └── audits/                  # Repository and security audit findings
-│
-└── senda/
-    └── docs/                        # Earlier reference notes
-```
-
-### Where to start in the documentation
-
-| If you want to understand... | Read |
+| | Current focus |
 | --- | --- |
-| The overall project and documentation map | [Senda 4.0 documentation index](docs/senda-4.0/README.md) |
-| Why the project moved from Senda 3.0 to Senda 4.0 | [Pivot document](docs/senda-4.0/pivot.md) |
-| The product, users and end-to-end workflow | [How the system works](docs/senda-4.0/product/how-it-works.md) |
-| The meaning of product and API terminology | [Connect concepts](docs/senda-4.0/product/connect-concepts.md) |
-| The partner API and sandbox requests | [Connect partner sandbox guide](docs/senda-4.0/product/connect-partner-sandbox.md) |
-| How to run the guided demonstration | [Pilot runbook](docs/senda-4.0/product/pilot-runbook.md) |
-| Research behind the market and product choices | [Research folder](docs/senda-4.0/research/) |
-| Known technical and security issues | [Audit folder](docs/senda-4.0/audits/) |
+| Corridor | UK → Zimbabwe |
+| Institution | Private schools |
+| Payment purpose | USD-denominated school fees |
+| Destinations modelled | School-owned USD bank accounts and school-owned EcoCash destinations |
 
-## 8. Technology stack
+The prototype models beneficiaries, pay codes and amounts due. It is not intended to replace a school's full accounting or ERP system. Other markets and biller categories are future possibilities, not part of the initial scope.
 
-The current web prototype uses:
+## What exists — and what does not
 
-- **Next.js 15** — application framework and App Router.
-- **React 19** — user interface.
-- **TypeScript** — application language.
-- **PostgreSQL 16** — relational database.
-- **Prisma 6** — database schema, migrations and client.
-- **Zod 4** — request and data validation.
-- **Docker Compose** — local PostgreSQL service.
+| In the local prototype | Not yet implemented |
+| --- | --- |
+| Institution and payout-destination records | Live provider, bank or school integrations |
+| Beneficiaries, pay codes and obligations | Live collection, FX, settlement or payout |
+| Connect validation, instruction and confirmation routes | Independent bank-credit verification |
+| Unique payment references and retry-key handling | Verified school allocation of funds |
+| Biller screens, guided pilot and simulated test loop | Production-grade security and operations |
+| PostgreSQL data model with Prisma | Complete evidence storage and exception operations |
 
-The application is located in `apps/web`. The root `docker-compose.yml` provides the local database service.
+**Prototype only. Use synthetic demonstration data.**
 
-## 9. Run the prototype locally
+A repository audit dated **23 November 2026** identified security, data-integrity and evidence-lifecycle issues that must be resolved before a real-customer or real-money pilot. See [audit documentation](docs/senda-4.0/audits/).
 
-### Prerequisites
+## Technology
 
-- Node.js 20 or later.
-- Docker with Docker Compose, or an existing PostgreSQL 16 database.
-- npm.
+`Next.js 15` · `React 19` · `TypeScript` · `PostgreSQL 16` · `Prisma 6` · `Zod 4` · `Docker Compose`
 
-### Start PostgreSQL
+The web application lives in `apps/web`.
 
-From the repository root:
+## Run locally
+
+**Prerequisites:** Node.js 20+, npm, and Docker Compose (or PostgreSQL 16).
 
 ```bash
+# From the repository root
 docker compose up -d postgres
-```
 
-### Configure and start the application
-
-```bash
+# Start the web application
 cd apps/web
 cp .env.example .env
 npm install
@@ -210,46 +142,48 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The seed command creates synthetic demonstration records. The local credentials and sandbox API key are for the prototype only and must not be reused in a deployed or production environment.
+| Route | Demonstration |
+| --- | --- |
+| `/` | Home |
+| `/pilot` | Guided payment journey |
+| `/dogfood` | Simulated happy path and mismatch scenarios |
+| `/biller` | Institution payment view |
+| `/login` | Demo institution login |
 
-### Explore the prototype
+Seed data and demo credentials are for local use only. Do not reuse them in a deployed environment. See the [web-app README](apps/web/README.md) and [Connect sandbox guide](docs/senda-4.0/product/connect-partner-sandbox.md) for API examples and local demo details.
 
-| Surface | Local route | What to look at |
-| --- | --- | --- |
-| Home | `/` | Entry point |
-| Pilot | `/pilot` | Guided partner-to-biller payment journey |
-| Test loop | `/dogfood` | Simulated happy path and mismatch scenarios |
-| Biller | `/biller` | Institution payment view |
-| Login | `/login` | Demo institution login |
+## Repository map
 
-Demo Biller login: `bursar@heritage-demo.zw` / `pilot`.
+```text
+apps/web/                 Next.js application, API routes and Prisma data model
+docs/senda-4.0/product/   Product workflows, concepts and partner sandbox guide
+docs/senda-4.0/research/  Market, corridor and infrastructure research
+docs/senda-4.0/testing/   Test scenarios and validation tools
+docs/senda-4.0/audits/    Technical and security audit findings
+docs/senda-4.0/context/   Project context and decisions
+senda/docs/               Earlier reference notes
+```
 
-For API request examples, sandbox credentials, fixture identifiers and expected responses, use the [web application README](apps/web/README.md) and [Connect sandbox guide](docs/senda-4.0/product/connect-partner-sandbox.md).
+Start with the [Senda 4.0 documentation index](docs/senda-4.0/README.md).
 
-## 10. Development status and next steps
+## What needs to happen next
 
-The work so far has focused on translating the product concept into a demonstrable workflow. The next stage is not simply to add more features. It is to address the prototype's security and evidence gaps, validate the problem with payment providers and receiving institutions, and establish whether there is a viable commercial use case.
+1. Resolve high-priority security and data-integrity findings.
+2. Define credible evidence for provider confirmation, bank credit and institutional allocation as separate events.
+3. Validate the workflow with prospective payment providers and schools.
+4. Establish the commercial buyer, measurable pain point and willingness to pay.
+5. Only then scope a controlled pilot with one provider, one institution and one corridor.
 
-The broad next steps are:
+No commercial partnership, live deployment or production transaction volume is claimed.
 
-1. Resolve the high-priority security and data-integrity findings in the audit.
-2. Define reliable evidence for the separate stages of partner confirmation, bank credit and institutional allocation.
-3. Validate the workflow with prospective payment-provider and school partners.
-4. Confirm the commercial buyer, measurable pain point and willingness to pay.
-5. Only then plan a controlled pilot with one partner, one institution and one corridor.
+## Why Senda 4.0?
 
-No commercial partnership, live deployment or production transaction volume is claimed by this repository.
+Senda began as a consumer remittance comparison concept. Senda 4.0 shifts the focus from the individual sender to the workflow between payment providers and receiving institutions.
+
+The question being tested is whether Senda can make purpose-specific institutional payments easier to validate, identify, reconcile and evidence — starting with school fees.
+
+Read the [Senda 4.0 pivot](docs/senda-4.0/pivot.md) for the background and rationale.
 
 ---
 
-## 11. Project background
-
-Senda originally explored a consumer remittance proposition: helping individuals compare and make cross-border transfers. Senda 4.0 represents a change in direction from the individual sender to the infrastructure needed by payment providers and receiving institutions to process purpose-specific payments.
-
-The current focus is therefore not to build another consumer money-transfer app. It is to test whether Senda can provide useful connectivity, payment validation, references, reconciliation and evidence around cross-border institutional payments.
-
-For the history and rationale behind that change, see [the Senda 4.0 pivot document](docs/senda-4.0/pivot.md).
-
----
-
-**This repository is a product prototype and working project record, not an offer of payment services or a representation that the platform is ready to process real funds.**
+*This repository describes a product prototype and working project. It is not an offer of payment services and does not represent that Senda is ready to process real funds.*
